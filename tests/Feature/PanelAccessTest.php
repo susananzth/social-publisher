@@ -12,8 +12,10 @@ it('muestra el login', function (): void {
     $this->get('/login')->assertOk();
 });
 
-it('deja entrar al panel a un usuario con cuenta', function (): void {
-    $this->actingAs(User::factory()->create())->get('/')->assertOk();
+it('ofrece crear marca a la administración de la plataforma sin marcas', function (): void {
+    config(['social.admin_emails' => ['admin@example.com']]);
+
+    $this->actingAs(User::factory()->create(['email' => 'admin@example.com']))->get('/')->assertRedirect('/new');
 });
 
 it('solo los administradores de la plataforma ven Horizon y Pulse', function (): void {

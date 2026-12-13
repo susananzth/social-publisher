@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\Tenancy\EditBrandProfile;
+use App\Filament\Pages\Tenancy\RegisterBrand;
+use App\Models\Brand;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -31,6 +34,10 @@ final class AdminPanelProvider extends PanelProvider
             // El panel ES la aplicación: vive en la raíz del dominio.
             ->path('')
             ->login()
+            // Cada marca es un espacio de trabajo: /{marca}/...
+            ->tenant(Brand::class, slugAttribute: 'slug')
+            ->tenantRegistration(RegisterBrand::class)
+            ->tenantProfile(EditBrandProfile::class)
             ->brandName(fn (): string => Config::string('app.name'))
             ->colors([
                 'primary' => Color::Indigo,

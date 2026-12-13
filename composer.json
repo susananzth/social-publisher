@@ -62,7 +62,7 @@
             "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
         ],
         "mutate": [
-            "@php vendor/bin/pest --mutate --everything --covered-only --parallel --min=80 --path=app/Http/Middleware"
+            "@php vendor/bin/pest --mutate --everything --covered-only --parallel --min=80 --path=app/Http/Middleware,app/Enums,app/Actions,app/Policies,app/Services/Publishing"
         ]
     },
     "extra": {
