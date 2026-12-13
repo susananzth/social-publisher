@@ -1,0 +1,105 @@
+# =====================================================================
+# Social Publisher — override de DESARROLLO
+# Uso: make up  (equivale a:
+#   docker compose --env-file .env.local -f docker-compose.yml -f docker-compose.dev.yml up -d)
+#
+# 💡 Decisión: --env-file .env.local y no el .env por defecto. En este repo, .env guarda
+# tokens de herramientas de Susan: Compose no debe leerlo ni pasarlo a los contenedores.
+# =====================================================================
+
+x-dev-app: &dev-app
+  image: social-publisher:dev
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+    target: dev
+    args:
+      UID: ${HOST_UID:-1000}
+      GID: ${HOST_GID:-1000}
+  env_file: !override
+    - path: .env.local
+      required: true
+  environment:
+    APP_ENV: local
+    # La imagen de FrankenPHP usa /config (de Caddy) como XDG_CONFIG_HOME; tinker (psysh) no puede escribir ahí.
+    XDG_CONFIG_HOME: /tmp/xdg-config
+  # En desarrollo el código se edita por bind mount y se escribe en todas partes: sin el
+  # endurecimiento de producción (solo lectura, sin capacidades, tmpfs) de la base.
+  read_only: false
+  cap_drop: !reset []
+  cap_add: !reset []
+  security_opt: !reset []
+  tmpfs: !reset []
+  volumes:
+    # Código completo por bind mount: vendor y node_modules incluidos. Se instalan
+    # DENTRO del contenedor (make setup), con el mismo PHP y extensiones que producción.
+    - .:/app
+
+services:
+  app:
+    <<: *dev-app
+    # !override es OBLIGATORIO: sin él, Compose CONCATENA estos puertos con los de la base
+    # (80 y 443) y el arranque falla o publica de más.
+    ports: !override
+      - "${DEV_APP_PORT:-8030}:80"
+    volumes: !override
+      - .:/app
+      - caddy_data:/data/caddy
+
+  horizon:
+    <<: *dev-app
+    # Igual que en producción: Horizon aparte (paridad). Para apagarlo: make stop s=horizon
+    command: ["php", "artisan", "horizon"]
+
+  scheduler:
+    <<: *dev-app
+    command: ["php", "artisan", "schedule:work"]
+
+  migrate:
+    <<: *dev-app
+
+  postgres:
+    volumes:
+      # Crea social_test al inicializar el volumen (solo dev; en CI la crea el workflow).
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      # Puerto no estándar a propósito: no choca con un PostgreSQL del host (DBeaver → localhost:5435).
+      - "${DEV_DB_PORT:-5435}:5432"
+
+  redis-queue:
+    ports:
+      - "${DEV_REDIS_QUEUE_PORT:-6385}:6379"
+
+  redis-cache:
+    ports:
+      - "${DEV_REDIS_CACHE_PORT:-6386}:6379"
+
+  # Vite con recarga en caliente (HMR). Comparte node_modules con el host por el bind mount.
+  vite:
+    image: node:24.22.3-bookworm-slim
+    container_name: ${COMPOSE_PROJECT_NAME:-social}_vite
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    working_dir: /app
+    command: ["sh", "-c", "npm install --no-audit --no-fund && npm run dev -- --host 0.0.0.0 --port 5173 --strictPort"]
+    environment:
+      DEV_VITE_PORT: ${DEV_VITE_PORT:-5175}
+    volumes:
+      - .:/app
+    ports:
+      - "${DEV_VITE_PORT:-5175}:5173"
+    networks:
+      - edge
+    restart: unless-stopped
+
+  # Mailpit: captura todo el correo saliente en dev (nada llega a personas reales).
+  # Puertos propios (8028/1028): otros proyectos de esta máquina usan 8025/8026.
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    container_name: ${COMPOSE_PROJECT_NAME:-social}_mailpit
+    ports:
+      - "${DEV_MAILPIT_UI_PORT:-8028}:8025"   # Interfaz web
+      - "${DEV_MAILPIT_SMTP_PORT:-1028}:1025" # SMTP
+    networks:
+      - edge
+      - internal
+    restart: unless-stopped

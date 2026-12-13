@@ -1,0 +1,84 @@
+# =====================================================================
+# Social Publisher — Caddyfile para Octane + FrankenPHP
+#
+# Basado en el stub de laravel/octane (vendor/laravel/octane/src/Commands/stubs/Caddyfile).
+# Octane reemplaza las variables {$CADDY_*} al arrancar.
+#   SP_SITE_DIRECTIVES → directivas extra por entorno (vacía por defecto).
+# =====================================================================
+{
+	{$CADDY_GLOBAL_OPTIONS}
+
+	admin {$CADDY_SERVER_ADMIN_HOST}:{$CADDY_SERVER_ADMIN_PORT}
+
+	frankenphp {
+		worker {
+			file "{$APP_PUBLIC_PATH}/frankenphp-worker.php"
+			{$CADDY_SERVER_WORKER_DIRECTIVE}
+			{$CADDY_SERVER_WATCH_DIRECTIVES}
+		}
+	}
+}
+
+{$CADDY_EXTRA_CONFIG}
+
+{$CADDY_SERVER_SERVER_NAME} {
+	log {
+		level {$CADDY_SERVER_LOG_LEVEL}
+		format filter {
+			wrap {$CADDY_SERVER_LOGGER}
+			fields {
+				request>uri query {
+					replace authorization REDACTED
+				}
+				# 💡 Decisión: nunca registrar cookies ni el header Authorization (datos personales y sesiones).
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+			}
+		}
+	}
+
+	# Cabeceras de seguridad comunes. HSTS lo pone Cloudflare en producción;
+	# la CSP la arma Laravel.
+	header {
+		-Server
+		-X-Powered-By
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+	}
+
+	{$SP_SITE_DIRECTIVES}
+
+	# 💡 Decisión: defensa extra. Archivos ocultos (.env, .git…) siempre 404, salvo /.well-known/
+	# (validaciones ACME); y ningún .php se ejecuta directo (el worker de Octane es el único punto de entrada; /index.php daba 500).
+
+	@dotfiles {
+		path_regexp dot ^/\.
+		not path /.well-known/*
+	}
+	@directPhp {
+		path *.php
+	}
+
+	@compressible not path /.well-known/mercure
+
+	route {
+		respond @dotfiles 404
+		respond @directPhp 403
+		root * "{$APP_PUBLIC_PATH}"
+		encode @compressible zstd br gzip
+
+		# Assets con hash de Vite: caché de 1 año (el nombre cambia en cada build).
+		@buildAssets path /build/*
+		header @buildAssets Cache-Control "public, max-age=31536000, immutable"
+
+		{$CADDY_SERVER_EXTRA_DIRECTIVES}
+
+		php_server {
+			index frankenphp-worker.php
+			try_files {path} frankenphp-worker.php
+			resolve_root_symlink
+		}
+	}
+}

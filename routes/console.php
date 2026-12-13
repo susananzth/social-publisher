@@ -1,0 +1,16 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Support\Facades\Schedule;
+use Spatie\Health\Commands\DispatchQueueCheckJobsCommand;
+use Spatie\Health\Commands\RunHealthChecksCommand;
+use Spatie\Health\Commands\ScheduleCheckHeartbeatCommand;
+
+// Salud: el latido prueba que el programador corre; el trabajo de prueba, que la cola procesa.
+Schedule::command(ScheduleCheckHeartbeatCommand::class)->everyMinute();
+Schedule::command(DispatchQueueCheckJobsCommand::class)->everyMinute();
+Schedule::command(RunHealthChecksCommand::class)->everyMinute();
+
+// Métricas de Horizon (gráficas de rendimiento).
+Schedule::command('horizon:snapshot')->everyFiveMinutes();

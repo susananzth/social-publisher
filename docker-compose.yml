@@ -1,0 +1,186 @@
+# =====================================================================
+# Social Publisher — docker-compose BASE (= producción)
+#
+# Producción:  docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# Desarrollo:  make up   (base + docker-compose.dev.yml, con --env-file .env.local)
+#
+# 💡 Decisión: la base NO construye imágenes. Usa la imagen que publica CI en GHCR
+# (etiqueta = SHA del commit). En el droplet no se compila nada; volver a la versión
+# anterior es cambiar TAG y hacer "up -d".
+# =====================================================================
+
+x-logging: &default-logging
+  # 💡 Decisión: rotación de logs en TODOS los servicios; sin esto, json-file crece
+  # hasta llenar el disco del droplet.
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-app-image: &app-image ghcr.io/susananzth/social-publisher:${TAG:-latest}
+
+x-app-base: &app-base
+  image: *app-image
+  env_file:
+    - path: ${APP_ENV_FILE:-.env}
+      required: true
+  # Las dos redes: internal para BD/Redis y edge para salir a internet
+  # (correo, APIs de las redes, bucket).
+  networks:
+    - edge
+    - internal
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis-queue:
+      condition: service_healthy
+    redis-cache:
+      condition: service_healthy
+  restart: unless-stopped
+  logging: *default-logging
+  # 💡 Decisión: contenedores de la app inmutables. Sin escritura en el código (una falla de subida
+  # no puede plantar una webshell), sin capacidades de Linux (solo escuchar en el 80/443: el binario
+  # de FrankenPHP las trae marcadas y sin ellas no arranca) y sin poder subir privilegios.
+  # Lo que escribe en ejecución (cachés, vistas, logs) va a memoria (tmpfs, uid 33 = www-data);
+  # lo que debe persistir (storage/app, certificados) sigue en volúmenes.
+  read_only: true
+  cap_drop: [ALL]
+  cap_add: [NET_BIND_SERVICE]
+  security_opt:
+    - no-new-privileges:true
+  tmpfs:
+    - /tmp:noexec,nosuid,size=64m
+    - /app/storage/framework/views:uid=33,gid=33,size=64m
+    - /app/storage/framework/cache:uid=33,gid=33,size=32m
+    - /app/storage/framework/sessions:uid=33,gid=33,size=16m
+    - /app/storage/logs:uid=33,gid=33,size=32m
+    - /app/bootstrap/cache:uid=33,gid=33,size=16m
+    - /config:uid=33,gid=33,size=16m
+
+services:
+  app:
+    <<: *app-base
+    container_name: ${COMPOSE_PROJECT_NAME:-social}_app
+    ports:
+      # Cloudflare → origen. El firewall del droplet solo deja entrar las IP de Cloudflare.
+      - "80:80"
+      - "443:443"
+    volumes:
+      - storage_app:/app/storage/app
+      - caddy_data:/data/caddy
+
+  horizon:
+    <<: *app-base
+    container_name: ${COMPOSE_PROJECT_NAME:-social}_horizon
+    command: ["php", "artisan", "horizon"]
+    healthcheck:
+      test: ["CMD-SHELL", "php artisan horizon:status | grep -q running"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+    # 💡 Decisión: Horizon termina los trabajos en curso antes de salir (SIGTERM).
+    stop_grace_period: 60s
+    volumes:
+      - storage_app:/app/storage/app
+
+  scheduler:
+    <<: *app-base
+    container_name: ${COMPOSE_PROJECT_NAME:-social}_scheduler
+    command: ["php", "artisan", "schedule:work"]
+    healthcheck:
+      disable: true
+
+  # Un solo uso por despliegue: make prod-migrate / docker compose --profile ops run --rm migrate
+  migrate:
+    <<: *app-base
+    container_name: ${COMPOSE_PROJECT_NAME:-social}_migrate
+    profiles: ["ops"]
+    command: ["php", "artisan", "migrate", "--force", "--isolated"]
+    restart: "no"
+    healthcheck:
+      disable: true
+
+  postgres:
+    image: postgres:18.7-trixie
+    container_name: ${COMPOSE_PROJECT_NAME:-social}_postgres
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    environment:
+      POSTGRES_DB: ${DB_DATABASE}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      # 💡 Decisión: el directorio de datos de PostgreSQL 18 cambió a /var/lib/postgresql/18/docker;
+      # se monta la carpeta padre para que futuras actualizaciones (pg_upgrade) convivan.
+    volumes:
+      - pg_data:/var/lib/postgresql
+      - ./docker/postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+    # Memoria compartida para consultas paralelas (el default de Docker, 64 MB, se queda corto).
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks:
+      - internal
+    restart: unless-stopped
+    logging: *default-logging
+    # Sin "ports:" a propósito: solo se accede desde la red interna (o por túnel SSH en prod).
+
+  redis-queue:
+    image: redis:8.2.12-bookworm
+    container_name: ${COMPOSE_PROJECT_NAME:-social}_redis_queue
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf", "--requirepass", "${REDIS_PASSWORD}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes:
+      - redis_queue_data:/data
+      - ./docker/redis/redis-queue.conf:/usr/local/etc/redis/redis.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks:
+      - internal
+    restart: unless-stopped
+    logging: *default-logging
+
+  redis-cache:
+    image: redis:8.2.12-bookworm
+    container_name: ${COMPOSE_PROJECT_NAME:-social}_redis_cache
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf", "--requirepass", "${REDIS_CACHE_PASSWORD}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_CACHE_PASSWORD}
+    volumes:
+      - ./docker/redis/redis-cache.conf:/usr/local/etc/redis/redis.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks:
+      - internal
+    restart: unless-stopped
+    logging: *default-logging
+
+networks:
+  # Nombres EXPLÍCITOS (no dependen del nombre de la carpeta), con el proyecto como prefijo:
+  # producción = social_*, staging = social_staging_* → nunca comparten red ni contenedores
+  # aunque corran en el mismo droplet.
+  edge:
+    name: ${COMPOSE_PROJECT_NAME:-social}_edge
+    driver: bridge
+  internal:
+    name: ${COMPOSE_PROJECT_NAME:-social}_internal
+    driver: bridge
+    # 💡 Decisión: NO se usa "internal: true". Con esa opción Docker no publica puertos, y
+    # se perderían el acceso de soporte por túnel SSH (127.0.0.1 en prod) y DBeaver en dev.
+    # El aislamiento real es que postgres y redis NO publican puertos en la base y que no
+    # están en la red edge.
+
+volumes:
+  pg_data:
+  redis_queue_data:
+  storage_app:
+  caddy_data:

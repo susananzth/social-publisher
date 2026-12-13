@@ -1,0 +1,39 @@
+# =====================================================================
+# Social Publisher — lo que NUNCA entra al contexto de build de Docker
+# =====================================================================
+
+# 💡 Decisión: se excluyen TODOS los archivos y carpetas ocultos de la raíz (.env*, .git,
+# .github, configuración local de editores y herramientas) y todo el Markdown. La imagen
+# de producción no necesita ninguno, y así nada local se cuela aunque no esté listado.
+.*
+*.md
+**/*.md
+
+# Documentación interna
+docs-ignore/
+
+# Dependencias (se instalan dentro de la imagen)
+vendor/
+node_modules/
+public/build/
+public/hot
+
+# Runtime local
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/app/*
+bootstrap/cache/*.php
+
+# Pruebas y calidad (no van en producción)
+tests/
+coverage/
+build/
+.phpunit.cache/
+
+# Editores
+.idea/
+.vscode/
+.DS_Store
+
