@@ -1,0 +1,108 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Enums\PostStatus;
+use App\Enums\PostType;
+use Carbon\CarbonImmutable;
+use Database\Factories\PostFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
+use Override;
+
+/**
+ * Publicación de una marca en una cuenta social.
+ *
+ * El estado no se asigna a mano: lo cambia TransitionPost (o PublishPost) según PostStatus.
+ *
+ * @property int $id
+ * @property int $brand_id
+ * @property int|null $social_account_id
+ * @property int|null $created_by
+ * @property PostType $type
+ * @property string|null $caption
+ * @property PostStatus $status
+ * @property CarbonImmutable|null $scheduled_at
+ * @property string $idempotency_key
+ * @property CarbonImmutable|null $published_at
+ * @property string|null $external_id
+ * @property string|null $external_url
+ * @property string|null $last_error
+ * @property-read Brand $brand
+ * @property-read SocialAccount|null $socialAccount
+ * @property-read User|null $author
+ */
+#[Fillable(['social_account_id', 'created_by', 'type', 'caption', 'scheduled_at'])]
+final class Post extends Model
+{
+    /** @use HasFactory<PostFactory> */
+    use HasFactory;
+
+    /** @var array<string, mixed> */
+    #[Override]
+    protected $attributes = [
+        'status' => 'draft',
+    ];
+
+    /**
+     * @return BelongsTo<Brand, $this>
+     */
+    public function brand(): BelongsTo
+    {
+        return $this->belongsTo(Brand::class);
+    }
+
+    /**
+     * @return BelongsTo<SocialAccount, $this>
+     */
+    public function socialAccount(): BelongsTo
+    {
+        return $this->belongsTo(SocialAccount::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function author(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * Programadas cuya hora ya llegó.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function due(Builder $query, CarbonImmutable $now): void
+    {
+        $query->where('status', PostStatus::Scheduled)->where('scheduled_at', '<=', $now);
+    }
+
+    protected static function booted(): void
+    {
+        self::creating(static function (self $post): void {
+            $post->idempotency_key ??= (string) Str::uuid7();
+        });
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'type' => PostType::class,
+            'status' => PostStatus::class,
+            'scheduled_at' => 'immutable_datetime',
+            'published_at' => 'immutable_datetime',
+        ];
+    }
+}

@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Enums\Network;
 use App\Models\User;
+use App\Services\Publishing\Connectors\FakePublisher;
+use App\Services\Publishing\PublisherRegistry;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
@@ -23,7 +26,14 @@ use Spatie\Health\Facades\Health;
 
 final class AppServiceProvider extends ServiceProvider
 {
-    public function register(): void {}
+    public function register(): void
+    {
+        // Conector falso para todas las redes hasta tener los reales (paso 1.8).
+        // scoped: con Octane se crea de nuevo en cada petición.
+        $this->app->scoped(PublisherRegistry::class, static fn (): PublisherRegistry => new PublisherRegistry(
+            array_map(static fn (Network $network): FakePublisher => new FakePublisher($network), Network::cases()),
+        ));
+    }
 
     public function boot(): void
     {
