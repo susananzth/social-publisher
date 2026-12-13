@@ -33,4 +33,4 @@ make test    # solo las pruebas
 
 ## Licencia
 
-Propietaria. Todos los derechos reservados.
+[GNU Affero General Public License v3.0 o posterior](LICENSE) (AGPL-3.0-or-later). Si modificas el código y lo ofreces como servicio en red, debes publicar tus cambios bajo la misma licencia.
