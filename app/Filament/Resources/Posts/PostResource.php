@@ -11,6 +11,7 @@ use App\Enums\PublishMode;
 use App\Filament\Resources\Posts\Pages\CreatePost;
 use App\Filament\Resources\Posts\Pages\EditPost;
 use App\Filament\Resources\Posts\Pages\ListPosts;
+use App\Filament\Resources\Posts\RelationManagers\AttemptsRelationManager;
 use App\Models\Brand;
 use App\Models\HashtagGroup;
 use App\Models\MediaAsset;
@@ -189,6 +190,12 @@ final class PostResource extends Resource
     public static function getEditAuthorizationResponse(Model $record): Response
     {
         return self::getAuthorizationResponse('view', $record);
+    }
+
+    #[Override]
+    public static function getRelations(): array
+    {
+        return [AttemptsRelationManager::class];
     }
 
     #[Override]
