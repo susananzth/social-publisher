@@ -50,7 +50,8 @@ enum PostStatus: string
             self::InReview => [self::Approved, self::Draft],
             self::Approved => [self::Scheduled, self::Draft],
             self::Scheduled => [self::Publishing, self::Draft],
-            self::Publishing => [self::Published, self::Failed, self::ManualActionRequired],
+            // Publicando → programada: el sistema deja la publicación esperando un reintento.
+            self::Publishing => [self::Published, self::Failed, self::ManualActionRequired, self::Scheduled],
             self::Failed => [self::Scheduled, self::Draft],
             self::ManualActionRequired => [self::Published, self::Draft],
             self::Published => [],

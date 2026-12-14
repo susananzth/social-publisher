@@ -86,6 +86,17 @@ return [
             'after_commit' => false,
         ],
 
+        // Publicación en las redes: una subida puede tardar minutos; retry_after mayor que el timeout
+        // del supervisor evita que la cola relance un trabajo que sigue corriendo.
+        'redis-publish' => [
+            'driver' => 'redis',
+            'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
+            'queue' => 'publishing',
+            'retry_after' => 700,
+            'block_for' => null,
+            'after_commit' => false,
+        ],
+
         'deferred' => [
             'driver' => 'deferred',
         ],
