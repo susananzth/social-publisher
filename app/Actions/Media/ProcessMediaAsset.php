@@ -31,7 +31,8 @@ final readonly class ProcessMediaAsset
     public function handle(MediaAsset $asset): MediaAsset
     {
         $disk = Storage::disk(MediaAsset::DISK);
-        $workDir = sys_get_temp_dir().'/media-'.Str::ulid();
+        // Sin mutación: alterar esta ruta crea carpetas fuera de /tmp (en la raíz del proyecto).
+        $workDir = sys_get_temp_dir().'/media-'.Str::ulid(); // @pest-mutate-ignore
         File::ensureDirectoryExists($workDir);
 
         try {
