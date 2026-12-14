@@ -15,7 +15,7 @@ use App\Models\Post;
  */
 final readonly class TransitionPost
 {
-    public function __construct(private ValidatePostMedia $validateMedia) {}
+    public function __construct(private ValidatePostMedia $validateMedia, private ValidatePostText $validateText) {}
 
     public function handle(Post $post, PostStatus $to): Post
     {
@@ -26,6 +26,12 @@ final readonly class TransitionPost
         if ($to === PostStatus::Scheduled) {
             throw_if($post->social_account_id === null, InvalidPostTransition::missingAccount());
             throw_if($post->scheduled_at === null, InvalidPostTransition::missingSchedule());
+
+            $textIssues = $this->validateText->handle($post);
+
+            if ($textIssues !== []) {
+                throw InvalidPostTransition::invalidText($textIssues);
+            }
 
             $issues = $this->validateMedia->handle($post);
 

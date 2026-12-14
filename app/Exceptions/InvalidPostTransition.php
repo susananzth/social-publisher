@@ -32,4 +32,12 @@ final class InvalidPostTransition extends DomainException
     {
         return new self('Revisa los archivos antes de programarla: '.implode(' ', $issues));
     }
+
+    /**
+     * @param  non-empty-list<string>  $issues
+     */
+    public static function invalidText(array $issues): self
+    {
+        return new self('Revisa el texto antes de programarla: '.implode(' ', $issues));
+    }
 }

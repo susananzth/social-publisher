@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\Posts\SyncPostMedia;
 use App\Enums\BrandRole;
+use App\Enums\Network;
 use App\Enums\PostStatus;
 use App\Enums\PostType;
 use App\Filament\Resources\Posts\Pages\CreatePost;
@@ -120,4 +121,15 @@ it('manda a revisión y avisa si no se puede programar', function (): void {
         ->callAction('schedule')
         ->assertNotified('Elige la cuenta donde se publicará antes de programarla.');
     expect($post->refresh()->status)->toBe(PostStatus::Approved);
+});
+
+it('muestra cuántos caracteres y hashtags lleva el texto según la red', function (): void {
+    [, $brand] = editorMember();
+    $account = SocialAccount::factory()->create(['brand_id' => $brand->id, 'network' => Network::Instagram]);
+
+    livewire(CreatePost::class)
+        ->fillForm(['social_account_id' => $account->id, 'type' => PostType::Feed->value, 'caption' => 'Hola #sol'])
+        ->assertSeeText('9 / 2.200 caracteres · 1 / 30 hashtags')
+        ->fillForm(['type' => PostType::Story->value])
+        ->assertFormFieldHidden('caption');
 });

@@ -7,6 +7,7 @@ namespace App\Filament\Resources\Posts;
 use App\Enums\MediaStatus;
 use App\Enums\PostStatus;
 use App\Enums\PostType;
+use App\Enums\PublishMode;
 use App\Filament\Resources\Posts\Pages\CreatePost;
 use App\Filament\Resources\Posts\Pages\EditPost;
 use App\Filament\Resources\Posts\Pages\ListPosts;
@@ -15,6 +16,10 @@ use App\Models\HashtagGroup;
 use App\Models\MediaAsset;
 use App\Models\Post;
 use App\Models\SocialAccount;
+use App\Services\Publishing\Capabilities;
+use App\Services\Publishing\PublisherRegistry;
+use App\Services\Publishing\TextRequirements;
+use App\Services\Publishing\TextRule;
 use BackedEnum;
 use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
@@ -67,7 +72,7 @@ final class PostResource extends Resource
                 ->searchable(),
             Select::make('type')
                 ->label('Tipo')
-                ->options(collect(PostType::cases())->mapWithKeys(static fn (PostType $type): array => [$type->value => $type->label()]))
+                ->options(static fn (Get $get): array => self::typeOptions($get))
                 ->default(PostType::Feed->value)
                 ->required()
                 ->live(),
@@ -91,6 +96,10 @@ final class PostResource extends Resource
             Textarea::make('caption')
                 ->label('Texto')
                 ->rows(6)
+                ->live(debounce: 500)
+                ->visible(static fn (Get $get): bool => self::textRule($get)->allowed ?? true)
+                ->hint(static fn (Get $get): ?string => self::textHint($get))
+                ->hintColor(static fn (Get $get): string => self::textRule($get)?->issues(self::string($get('caption')), '') === [] ? 'gray' : 'danger')
                 ->columnSpanFull(),
             DateTimePicker::make('scheduled_at')
                 ->label('Fecha y hora de publicación')
@@ -169,6 +178,69 @@ final class PostResource extends Resource
             'create' => CreatePost::route('/create'),
             'edit' => EditPost::route('/{record}/edit'),
         ];
+    }
+
+    private static function string(mixed $value): string
+    {
+        return is_string($value) ? $value : '';
+    }
+
+    private static function account(Get $get): ?SocialAccount
+    {
+        $id = $get('social_account_id');
+
+        return is_numeric($id) ? self::brand()->socialAccounts()->find((int) $id) : null;
+    }
+
+    /** Límites de texto de la cuenta y el tipo elegidos; sin cuenta no hay límites que mostrar. */
+    private static function textRule(Get $get): ?TextRule
+    {
+        $account = self::account($get);
+        $type = PostType::tryFrom(self::string($get('type')));
+
+        return $account instanceof SocialAccount && $type instanceof PostType
+            ? resolve(TextRequirements::class)->for($account->network, $type)
+            : null;
+    }
+
+    private static function textHint(Get $get): ?string
+    {
+        $rule = self::textRule($get);
+
+        if (! $rule instanceof TextRule || ! $rule->allowed) {
+            return null;
+        }
+
+        $text = self::string($get('caption'));
+        $parts = [];
+
+        if ($rule->maxCharacters !== null) {
+            $parts[] = sprintf('%s / %s caracteres', number_format(mb_strlen($text), 0, ',', '.'), number_format($rule->maxCharacters, 0, ',', '.'));
+        }
+
+        if ($rule->maxHashtags !== null) {
+            $parts[] = sprintf('%d / %d hashtags', TextRule::countHashtags($text), $rule->maxHashtags);
+        }
+
+        return $parts === [] ? null : implode(' · ', $parts);
+    }
+
+    /**
+     * Con cuenta, solo los tipos que su red publica (sola o en modo asistido).
+     *
+     * @return array<string, string>
+     */
+    private static function typeOptions(Get $get): array
+    {
+        $account = self::account($get);
+        $capabilities = $account instanceof SocialAccount
+            ? resolve(PublisherRegistry::class)->for($account->network)->capabilities()
+            : null;
+
+        return collect(PostType::cases())
+            ->filter(static fn (PostType $type): bool => ! $capabilities instanceof Capabilities || $capabilities->modeFor($type) !== PublishMode::Unsupported)
+            ->mapWithKeys(static fn (PostType $type): array => [$type->value => $type->label()])
+            ->all();
     }
 
     private static function brand(): Brand
