@@ -103,3 +103,28 @@ services:
       - edge
       - internal
     restart: unless-stopped
+
+  # S3 local (RustFS) en lugar de Cloudflare R2. Consola web: http://localhost:9011
+  # 💡 Decisión: la URL del bucket es http://s3.localhost:9010 para el navegador y para la app,
+  # así las URL firmadas valen en ambos lados. El navegador resuelve *.localhost a 127.0.0.1;
+  # dentro del contenedor, MEDIA_CONNECT_TO desvía la conexión a s3:9000 sin cambiar la URL.
+  # El bucket, su CORS y su regla de limpieza los crea `make bucket`.
+  s3:
+    image: rustfs/rustfs:1.0.7
+    container_name: ${COMPOSE_PROJECT_NAME:-social}_s3
+    environment:
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_ACCESS_KEY: ${MEDIA_ACCESS_KEY_ID:?Falta MEDIA_ACCESS_KEY_ID en .env.local}
+      RUSTFS_SECRET_KEY: ${MEDIA_SECRET_ACCESS_KEY:?Falta MEDIA_SECRET_ACCESS_KEY en .env.local}
+    volumes:
+      - s3_data:/data
+    ports:
+      - "${DEV_S3_PORT:-9010}:9000"          # API S3
+      - "${DEV_S3_CONSOLE_PORT:-9011}:9001"  # Consola web
+    networks:
+      - edge
+      - internal
+    restart: unless-stopped
+
+volumes:
+  s3_data:

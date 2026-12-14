@@ -7,6 +7,7 @@ namespace Database\Factories;
 use App\Enums\PostStatus;
 use App\Enums\PostType;
 use App\Models\Brand;
+use App\Models\MediaAsset;
 use App\Models\Post;
 use App\Models\SocialAccount;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -37,6 +38,17 @@ final class PostFactory extends Factory
             }
 
             return ['brand_id' => $account->brand_id, 'social_account_id' => $account->id];
+        });
+    }
+
+    /** Con archivos de la biblioteca, en ese orden (de la misma marca). */
+    public function withMedia(MediaAssetFactory|MediaAsset ...$media): static
+    {
+        return $this->afterCreating(static function (Post $post) use ($media): void {
+            foreach (array_values($media) as $position => $asset) {
+                $asset = $asset instanceof MediaAsset ? $asset : $asset->createOne(['brand_id' => $post->brand_id]);
+                $post->media()->attach($asset, ['position' => $position]);
+            }
         });
     }
 

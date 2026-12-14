@@ -34,6 +34,11 @@ arch('los conectores no conocen la interfaz ni las acciones')
     ->expect('App\Services\Publishing')
     ->not->toUse(['App\Http', 'App\Filament', 'App\Actions', 'App\Policies', 'Filament', 'Livewire']);
 
+arch('los servicios de medios no conocen la interfaz ni las acciones')
+    ->expect('App\Services\Media')
+    ->not->toUse(['App\Http', 'App\Filament', 'App\Actions', 'App\Policies', 'Filament', 'Livewire'])
+    ->toBeFinal();
+
 arch('cada conector implementa Publisher')
     ->expect('App\Services\Publishing\Connectors')
     ->toImplement(App\Services\Publishing\Publisher::class)

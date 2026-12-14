@@ -62,6 +62,23 @@ return [
             'report' => false,
         ],
 
+        // Medios de las marcas: bucket privado (RustFS en dev, Cloudflare R2 en producción).
+        // Los archivos nunca son públicos: se muestran y se entregan a las redes con URL firmadas.
+        'media' => [
+            'driver' => 's3',
+            'key' => env('MEDIA_ACCESS_KEY_ID'),
+            'secret' => env('MEDIA_SECRET_ACCESS_KEY'),
+            'region' => env('MEDIA_DEFAULT_REGION', 'auto'),
+            'bucket' => env('MEDIA_BUCKET'),
+            'endpoint' => env('MEDIA_ENDPOINT'),
+            'use_path_style_endpoint' => (bool) env('MEDIA_USE_PATH_STYLE_ENDPOINT', false),
+            // Solo en dev: "host:puerto:destino:puerto" conecta al contenedor sin cambiar la URL firmada.
+            'http' => array_filter(['curl' => array_filter([CURLOPT_CONNECT_TO => array_filter([env('MEDIA_CONNECT_TO')])])]),
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
     ],
 
     /*

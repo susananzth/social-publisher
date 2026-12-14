@@ -11,9 +11,11 @@ use Database\Factories\PostFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Str;
 use Override;
 
@@ -38,6 +40,7 @@ use Override;
  * @property-read Brand $brand
  * @property-read SocialAccount|null $socialAccount
  * @property-read User|null $author
+ * @property-read Collection<int, MediaAsset> $media
  */
 #[Fillable(['social_account_id', 'created_by', 'type', 'caption', 'scheduled_at'])]
 final class Post extends Model
@@ -73,6 +76,18 @@ final class Post extends Model
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * Archivos de la publicación, en el orden en que se publican.
+     *
+     * @return BelongsToMany<MediaAsset, $this>
+     */
+    public function media(): BelongsToMany
+    {
+        return $this->belongsToMany(MediaAsset::class, 'post_media')
+            ->withPivot('position')
+            ->orderByPivot('position');
     }
 
     /**

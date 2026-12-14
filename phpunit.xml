@@ -18,16 +18,36 @@
         </include>
     </source>
     <php>
+        <!--
+          Dentro del contenedor, las variables de .env.local están en $_SERVER y Laravel las lee
+          antes que $_ENV: <env force> no basta. Por eso cada valor que debe ganar va también en
+          <server> (sin esto, las pruebas usaban la base, la caché y la cola de desarrollo).
+        -->
         <env name="APP_ENV" value="testing" force="true"/>
+        <server name="APP_ENV" value="testing"/>
         <!-- Nunca la base de desarrollo, aunque el contenedor traiga DB_DATABASE=social. -->
         <env name="DB_DATABASE" value="social_test" force="true"/>
-        <env name="APP_MAINTENANCE_DRIVER" value="file"/>
-        <env name="BCRYPT_ROUNDS" value="4"/>
-        <env name="BROADCAST_CONNECTION" value="null"/>
-        <env name="CACHE_STORE" value="array"/>
-        <env name="MAIL_MAILER" value="array"/>
-        <env name="QUEUE_CONNECTION" value="sync"/>
-        <env name="SESSION_DRIVER" value="array"/>
-        <env name="PULSE_ENABLED" value="false"/>
+        <server name="DB_DATABASE" value="social_test"/>
+        <env name="APP_MAINTENANCE_DRIVER" value="file" force="true"/>
+        <server name="APP_MAINTENANCE_DRIVER" value="file"/>
+        <env name="BCRYPT_ROUNDS" value="4" force="true"/>
+        <server name="BCRYPT_ROUNDS" value="4"/>
+        <env name="BROADCAST_CONNECTION" value="null" force="true"/>
+        <server name="BROADCAST_CONNECTION" value="null"/>
+        <env name="CACHE_STORE" value="array" force="true"/>
+        <server name="CACHE_STORE" value="array"/>
+        <env name="MAIL_MAILER" value="array" force="true"/>
+        <server name="MAIL_MAILER" value="array"/>
+        <env name="QUEUE_CONNECTION" value="sync" force="true"/>
+        <server name="QUEUE_CONNECTION" value="sync"/>
+        <env name="MEDIA_QUEUE_CONNECTION" value="sync" force="true"/>
+        <server name="MEDIA_QUEUE_CONNECTION" value="sync"/>
+        <env name="SESSION_DRIVER" value="array" force="true"/>
+        <server name="SESSION_DRIVER" value="array"/>
+        <env name="PULSE_ENABLED" value="false" force="true"/>
+        <server name="PULSE_ENABLED" value="false"/>
+        <!-- Igual que en desarrollo y producción: las subidas temporales van al bucket (falso en las pruebas). -->
+        <env name="LIVEWIRE_TEMPORARY_FILE_UPLOAD_DISK" value="media" force="true"/>
+        <server name="LIVEWIRE_TEMPORARY_FILE_UPLOAD_DISK" value="media"/>
     </php>
 </phpunit>

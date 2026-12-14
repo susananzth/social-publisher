@@ -24,4 +24,12 @@ final class InvalidPostTransition extends DomainException
     {
         return new self('Elige la fecha y hora de publicación antes de programarla.');
     }
+
+    /**
+     * @param  non-empty-list<string>  $issues
+     */
+    public static function invalidMedia(array $issues): self
+    {
+        return new self('Revisa los archivos antes de programarla: '.implode(' ', $issues));
+    }
 }

@@ -75,6 +75,17 @@ return [
             'after_commit' => false,
         ],
 
+        // Medios: la misma Redis, pero con un retry_after mayor que la conversión más larga.
+        // Con el de 90 s, la cola relanzaría el trabajo a mitad de convertir un video.
+        'redis-media' => [
+            'driver' => 'redis',
+            'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
+            'queue' => 'media',
+            'retry_after' => 2400,
+            'block_for' => null,
+            'after_commit' => false,
+        ],
+
         'deferred' => [
             'driver' => 'deferred',
         ],
