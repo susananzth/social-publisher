@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Rector\Config\RectorConfig;
+use Rector\Privatization\Rector\ClassMethod\PrivatizeFinalClassMethodRector;
 use RectorLaravel\Set\LaravelSetList;
 
 // En CI corre en modo revisión (--dry-run): sugiere, no modifica.
@@ -26,4 +27,11 @@ return RectorConfig::configure()
         codeQuality: true,
         typeDeclarations: true,
         privatization: true,
-    );
+    )
+    // Filament llama estos métodos desde su clase base: no pueden ser privados.
+    ->withSkip([
+        PrivatizeFinalClassMethodRector::class => [
+            __DIR__.'/app/Filament/Resources/Posts/Pages/CreatePost.php',
+            __DIR__.'/app/Filament/Resources/Posts/Pages/EditPost.php',
+        ],
+    ]);

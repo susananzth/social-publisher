@@ -27,6 +27,7 @@ use Override;
  * @property int $id
  * @property int $brand_id
  * @property int|null $social_account_id
+ * @property int|null $campaign_id
  * @property int|null $created_by
  * @property PostType $type
  * @property string|null $caption
@@ -39,10 +40,11 @@ use Override;
  * @property string|null $last_error
  * @property-read Brand $brand
  * @property-read SocialAccount|null $socialAccount
+ * @property-read Campaign|null $campaign
  * @property-read User|null $author
  * @property-read Collection<int, MediaAsset> $media
  */
-#[Fillable(['social_account_id', 'created_by', 'type', 'caption', 'scheduled_at'])]
+#[Fillable(['social_account_id', 'campaign_id', 'created_by', 'type', 'caption', 'scheduled_at'])]
 final class Post extends Model
 {
     /** @use HasFactory<PostFactory> */
@@ -68,6 +70,14 @@ final class Post extends Model
     public function socialAccount(): BelongsTo
     {
         return $this->belongsTo(SocialAccount::class);
+    }
+
+    /**
+     * @return BelongsTo<Campaign, $this>
+     */
+    public function campaign(): BelongsTo
+    {
+        return $this->belongsTo(Campaign::class);
     }
 
     /**

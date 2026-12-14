@@ -68,6 +68,12 @@ enum PostStatus: string
         return $this === self::Draft;
     }
 
+    /** Se puede cambiar la fecha sin pasar por borrador: aún no se publica ni está en manos del sistema. */
+    public function canReschedule(): bool
+    {
+        return in_array($this, [self::Draft, self::Approved, self::Scheduled], true);
+    }
+
     /** Estados que solo mueve el sistema, nunca una persona. */
     public function isSystemManaged(): bool
     {
