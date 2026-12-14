@@ -17,6 +17,7 @@
         "laravel/octane": "^2.27",
         "laravel/pulse": "^1.12",
         "laravel/tinker": "^3.0",
+        "league/flysystem-aws-s3-v3": "^3.0",
         "spatie/laravel-health": "^1.42"
     },
     "require-dev": {
@@ -62,7 +63,7 @@
             "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
         ],
         "mutate": [
-            "@php vendor/bin/pest --mutate --everything --covered-only --parallel --min=80 --path=app/Http/Middleware,app/Enums,app/Actions,app/Policies,app/Services/Publishing"
+            "@php vendor/bin/pest --mutate --everything --covered-only --parallel --min=80 --path=app/Http/Middleware,app/Enums,app/Actions,app/Policies,app/Services/Publishing,app/Services/Media,app/Jobs"
         ]
     },
     "extra": {

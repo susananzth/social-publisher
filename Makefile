@@ -32,7 +32,13 @@ setup: ## Primera vez: crea .env.local, construye, instala dependencias, genera 
 	@grep -q '^APP_KEY=base64' .env.local || sed -i "s|^APP_KEY=.*|APP_KEY=$$($(RUN) php artisan key:generate --show 2>/dev/null | grep base64 | tr -d '\r')|" .env.local
 	$(COMPOSE_DEV) up -d
 	$(EXEC) php artisan migrate
+	$(EXEC) php artisan media:prepare-bucket
 	@echo "Listo → app http://localhost:$${DEV_APP_PORT:-8030} · correo http://localhost:$${DEV_MAILPIT_UI_PORT:-8028}"
+
+.PHONY: bucket
+bucket: ## Crea el bucket de medios en el S3 local (RustFS) con CORS y limpieza
+	$(EXEC) php artisan media:prepare-bucket
+	@echo "Consola del bucket → http://localhost:$${DEV_S3_CONSOLE_PORT:-9011} (usuario y clave: MEDIA_* de .env.local)"
 
 ##@ Contenedores
 

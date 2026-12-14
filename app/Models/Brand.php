@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Marca: el espacio de trabajo (tenant) del panel.
@@ -54,5 +55,21 @@ final class Brand extends Model
     public function posts(): HasMany
     {
         return $this->hasMany(Post::class);
+    }
+
+    /**
+     * @return HasMany<MediaAsset, $this>
+     */
+    public function mediaAssets(): HasMany
+    {
+        return $this->hasMany(MediaAsset::class);
+    }
+
+    protected static function booted(): void
+    {
+        // La base borra en cascada sus filas; los archivos del bucket se borran aquí.
+        self::deleted(static function (self $brand): void {
+            Storage::disk(MediaAsset::DISK)->deleteDirectory(MediaAsset::directoryFor($brand));
+        });
     }
 }

@@ -212,6 +212,19 @@ return [
             'timeout' => 60,
             'nice' => 0,
         ],
+        // Conversión de medios: aparte, con más tiempo y memoria (ver config/media.php).
+        'supervisor-media' => [
+            'connection' => 'redis-media',
+            'queue' => ['media'],
+            'balance' => 'simple',
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 512,
+            'tries' => 2,
+            'timeout' => 2200,
+            'nice' => 10,
+        ],
     ],
 
     'environments' => [
@@ -220,6 +233,9 @@ return [
                 'maxProcesses' => 10,
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
+            ],
+            'supervisor-media' => [
+                'maxProcesses' => 2,
             ],
         ],
 
