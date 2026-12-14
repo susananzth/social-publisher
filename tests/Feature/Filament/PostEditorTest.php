@@ -10,29 +10,11 @@ use App\Enums\PostType;
 use App\Filament\Resources\Posts\Pages\CreatePost;
 use App\Filament\Resources\Posts\Pages\EditPost;
 use App\Filament\Resources\Posts\Pages\ListPosts;
-use App\Models\Brand;
 use App\Models\MediaAsset;
 use App\Models\Post;
 use App\Models\SocialAccount;
-use App\Models\User;
-use Filament\Facades\Filament;
 
 use function Pest\Livewire\livewire;
-
-/**
- * @return array{User, Brand}
- */
-function editorMember(BrandRole $role = BrandRole::Editor): array
-{
-    $user = User::factory()->create();
-    $brand = Brand::factory()->withMember($user, $role)->create();
-    test()->actingAs($user);
-    Filament::setCurrentPanel('app');
-    Filament::setTenant($brand);
-    Filament::getCurrentOrDefaultPanel()->bootTenancy();
-
-    return [$user, $brand];
-}
 
 it('crea un borrador con cuenta, texto y archivos en orden', function (): void {
     [$user, $brand] = editorMember();

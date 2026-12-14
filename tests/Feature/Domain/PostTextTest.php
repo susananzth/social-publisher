@@ -35,8 +35,8 @@ it('la regla describe los problemas del texto', function (): void {
 
     expect($rule->issues('corto #a', 'X'))->toBe([])
         ->and($rule->issues(str_repeat('a', 11).' #a #b', 'X'))->toHaveCount(2)
-        ->and((new TextRule(allowed: false))->issues('  ', 'X'))->toBe([])
-        ->and((new TextRule(allowed: false))->issues('hola', 'X'))->toHaveCount(1)
+        ->and(new TextRule(allowed: false)->issues('  ', 'X'))->toBe([])
+        ->and(new TextRule(allowed: false)->issues('hola', 'X'))->toHaveCount(1)
         ->and((new TextRule)->issues(str_repeat('a', 100000), 'X'))->toBe([]);
 });
 

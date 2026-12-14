@@ -58,7 +58,7 @@ final class Calendar extends Page
 
     public function mount(): void
     {
-        $this->anchor = CarbonImmutable::now(self::brand()->timezone)->format('Y-m-d');
+        $this->anchor = CarbonImmutable::now($this->brand()->timezone)->format('Y-m-d');
     }
 
     public function setMode(string $mode): void
@@ -84,7 +84,7 @@ final class Calendar extends Page
     /** Se llama al soltar una publicación sobre un día. */
     public function movePost(int $postId, string $day): void
     {
-        $brand = self::brand();
+        $brand = $this->brand();
         $post = $brand->posts()->find($postId);
 
         if (! $post instanceof Post) {
@@ -111,14 +111,14 @@ final class Calendar extends Page
     #[Override]
     protected function getViewData(): array
     {
-        $brand = self::brand();
+        $brand = $this->brand();
         $range = $this->range();
         [$from, $to] = $range->utcBounds();
 
         $posts = $this->query($brand)
             ->where('scheduled_at', '>=', $from)
             ->where('scheduled_at', '<', $to)
-            ->orderBy('scheduled_at')
+            ->oldest('scheduled_at')
             ->get();
         $this->withBrand($posts, $brand);
 
@@ -146,7 +146,7 @@ final class Calendar extends Page
     {
         return CalendarRange::make(
             CalendarMode::tryFrom($this->mode) ?? CalendarMode::Month,
-            CarbonImmutable::parse($this->anchor, self::brand()->timezone),
+            CarbonImmutable::parse($this->anchor, $this->brand()->timezone),
         );
     }
 
@@ -173,7 +173,7 @@ final class Calendar extends Page
         return $posts->each(static fn (Post $post) => $post->setRelation('brand', $brand));
     }
 
-    private static function brand(): Brand
+    private function brand(): Brand
     {
         $brand = Filament::getTenant();
 
