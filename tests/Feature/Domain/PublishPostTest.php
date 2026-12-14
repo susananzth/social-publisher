@@ -104,7 +104,7 @@ it('ignora lo que no está programado', function (PostStatus $status): void {
         ->and($fake->publishedCount())->toBe(0);
 })->with([PostStatus::Draft, PostStatus::Approved, PostStatus::Publishing, PostStatus::Published]);
 
-it('marca fallida con el mensaje de la red', function (): void {
+it('un fallo reintentable de la red queda programado con el mensaje', function (): void {
     fakeInstagram()->failNext('Límite diario alcanzado', retryable: true);
     $post = Post::factory()->due()->create();
 
@@ -112,7 +112,7 @@ it('marca fallida con el mensaje de la red', function (): void {
 
     expect($result?->retryable)->toBeTrue()
         ->and($post->refresh())
-        ->status->toBe(PostStatus::Failed)
+        ->status->toBe(PostStatus::Scheduled)
         ->last_error->toBe('Límite diario alcanzado');
 });
 
@@ -175,7 +175,7 @@ it('falla si la cuenta ya no existe', function (): void {
         ->last_error->toBe('La cuenta de la publicación ya no está conectada.');
 });
 
-it('registra el error inesperado del conector y deja la publicación fallida', function (): void {
+it('registra el error inesperado del conector y deja la publicación esperando el reintento', function (): void {
     Exceptions::fake();
     $broken = Mockery::mock(Publisher::class);
     $broken->allows('network')->andReturn(Network::Instagram);
@@ -189,5 +189,5 @@ it('registra el error inesperado del conector y deja la publicación fallida', f
 
     Exceptions::assertReported(RuntimeException::class);
     expect($result)->toEqual(PublishResult::failed('Error inesperado al publicar. Se registró para revisarlo.', retryable: true))
-        ->and($post->refresh()->status)->toBe(PostStatus::Failed);
+        ->and($post->refresh()->status)->toBe(PostStatus::Scheduled);
 });

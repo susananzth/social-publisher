@@ -20,7 +20,7 @@ it('solo permite las transiciones de la máquina de estados', function (PostStat
     'en revisión' => [PostStatus::InReview, [PostStatus::Approved, PostStatus::Draft]],
     'aprobada' => [PostStatus::Approved, [PostStatus::Scheduled, PostStatus::Draft]],
     'programada' => [PostStatus::Scheduled, [PostStatus::Publishing, PostStatus::Draft]],
-    'publicando' => [PostStatus::Publishing, [PostStatus::Published, PostStatus::Failed, PostStatus::ManualActionRequired]],
+    'publicando' => [PostStatus::Publishing, [PostStatus::Published, PostStatus::Failed, PostStatus::ManualActionRequired, PostStatus::Scheduled]],
     'fallida' => [PostStatus::Failed, [PostStatus::Scheduled, PostStatus::Draft]],
     'manual' => [PostStatus::ManualActionRequired, [PostStatus::Published, PostStatus::Draft]],
     'publicada' => [PostStatus::Published, []],

@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 use Override;
 
@@ -38,11 +39,14 @@ use Override;
  * @property string|null $external_id
  * @property string|null $external_url
  * @property string|null $last_error
+ * @property int $attempts
+ * @property CarbonImmutable|null $next_attempt_at
  * @property-read Brand $brand
  * @property-read SocialAccount|null $socialAccount
  * @property-read Campaign|null $campaign
  * @property-read User|null $author
  * @property-read Collection<int, MediaAsset> $media
+ * @property-read Collection<int, PostAttempt> $publishAttempts
  */
 #[Fillable(['social_account_id', 'campaign_id', 'created_by', 'type', 'caption', 'scheduled_at'])]
 final class Post extends Model
@@ -101,14 +105,28 @@ final class Post extends Model
     }
 
     /**
-     * Programadas cuya hora ya llegó.
+     * Intentos de publicación, del más antiguo al más reciente.
+     *
+     * @return HasMany<PostAttempt, $this>
+     */
+    public function publishAttempts(): HasMany
+    {
+        return $this->hasMany(PostAttempt::class)->orderBy('number');
+    }
+
+    /**
+     * Programadas cuya hora ya llegó y que no están esperando un reintento.
      *
      * @param  Builder<self>  $query
      */
     #[Scope]
     protected function due(Builder $query, CarbonImmutable $now): void
     {
-        $query->where('status', PostStatus::Scheduled)->where('scheduled_at', '<=', $now);
+        $query->where('status', PostStatus::Scheduled)
+            ->where('scheduled_at', '<=', $now)
+            ->where(static function (Builder $query) use ($now): void {
+                $query->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', $now);
+            });
     }
 
     protected static function booted(): void
@@ -128,6 +146,7 @@ final class Post extends Model
             'status' => PostStatus::class,
             'scheduled_at' => 'immutable_datetime',
             'published_at' => 'immutable_datetime',
+            'next_attempt_at' => 'immutable_datetime',
         ];
     }
 }

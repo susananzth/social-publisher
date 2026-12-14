@@ -100,6 +100,7 @@ return [
 
     'waits' => [
         'redis:default' => 60,
+        'redis-publish:publishing' => 120,
     ],
 
     /*
@@ -212,6 +213,19 @@ return [
             'timeout' => 60,
             'nice' => 0,
         ],
+        // Publicación en las redes: aparte para que un video largo o una red lenta no frene lo demás.
+        'supervisor-publish' => [
+            'connection' => 'redis-publish',
+            'queue' => ['publishing'],
+            'balance' => 'simple',
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 256,
+            'tries' => 1,
+            'timeout' => 600,
+            'nice' => 0,
+        ],
         // Conversión de medios: aparte, con más tiempo y memoria (ver config/media.php).
         'supervisor-media' => [
             'connection' => 'redis-media',
@@ -236,6 +250,9 @@ return [
             ],
             'supervisor-media' => [
                 'maxProcesses' => 2,
+            ],
+            'supervisor-publish' => [
+                'maxProcesses' => 3,
             ],
         ],
 

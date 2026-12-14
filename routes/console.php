@@ -14,3 +14,7 @@ Schedule::command(RunHealthChecksCommand::class)->everyMinute();
 
 // Métricas de Horizon (gráficas de rendimiento).
 Schedule::command('horizon:snapshot')->everyFiveMinutes();
+
+// Cola de publicación: manda las vencidas y rescata las que quedaron a medias.
+Schedule::command('posts:dispatch-due')->everyMinute()->withoutOverlapping()->onOneServer();
+Schedule::command('posts:recover-stuck')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
