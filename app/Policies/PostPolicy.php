@@ -35,6 +35,12 @@ final class PostPolicy
         return $post->status->isEditable() && $this->canEdit($user, $post);
     }
 
+    /** Mover de fecha (calendario): quien edita, mientras la publicación no esté publicándose ni publicada. */
+    public function reschedule(User $user, Post $post): bool
+    {
+        return $post->status->canReschedule() && $this->canEdit($user, $post);
+    }
+
     public function delete(User $user, Post $post): bool
     {
         return ! in_array($post->status, [PostStatus::Publishing, PostStatus::Published], true)
