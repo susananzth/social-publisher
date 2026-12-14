@@ -133,3 +133,19 @@ it('muestra cuántos caracteres y hashtags lleva el texto según la red', functi
         ->fillForm(['type' => PostType::Story->value])
         ->assertFormFieldHidden('caption');
 });
+
+it('la vista previa muestra la cuenta, el texto y los archivos elegidos', function (): void {
+    [, $brand] = editorMember();
+    $account = SocialAccount::factory()->create(['brand_id' => $brand->id, 'network' => Network::Instagram, 'username' => 'mimarca']);
+    $asset = MediaAsset::factory()->create(['brand_id' => $brand->id]);
+
+    livewire(CreatePost::class)
+        ->assertSeeText('Elige una cuenta para ver cómo se verá la publicación.')
+        ->fillForm([
+            'social_account_id' => $account->id,
+            'type' => PostType::Carousel->value,
+            'caption' => 'Mi texto',
+            'media' => [['asset' => $asset->id], ['asset' => $asset->id]],
+        ])
+        ->assertSeeText(['mimarca', 'Instagram · Carrusel', 'Mi texto']);
+});

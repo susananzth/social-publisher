@@ -17,6 +17,7 @@ use App\Models\MediaAsset;
 use App\Models\Post;
 use App\Models\SocialAccount;
 use App\Services\Publishing\Capabilities;
+use App\Services\Publishing\PostPreview;
 use App\Services\Publishing\PublisherRegistry;
 use App\Services\Publishing\TextRequirements;
 use App\Services\Publishing\TextRule;
@@ -28,8 +29,10 @@ use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -100,6 +103,14 @@ final class PostResource extends Resource
                 ->visible(static fn (Get $get): bool => self::textRule($get)->allowed ?? true)
                 ->hint(static fn (Get $get): ?string => self::textHint($get))
                 ->hintColor(static fn (Get $get): string => self::textRule($get)?->issues(self::string($get('caption')), '') === [] ? 'gray' : 'danger')
+                ->columnSpanFull(),
+            Section::make('Vista previa')
+                ->description('Aproximada: cada red ajusta su diseño.')
+                ->schema([
+                    View::make('filament.posts.preview')
+                        ->viewData(static fn (Get $get): array => ['preview' => self::preview($get)]),
+                ])
+                ->collapsible()
                 ->columnSpanFull(),
             DateTimePicker::make('scheduled_at')
                 ->label('Fecha y hora de publicación')
@@ -178,6 +189,29 @@ final class PostResource extends Resource
             'create' => CreatePost::route('/create'),
             'edit' => EditPost::route('/{record}/edit'),
         ];
+    }
+
+    private static function preview(Get $get): ?PostPreview
+    {
+        $account = self::account($get);
+
+        if (! $account instanceof SocialAccount) {
+            return null;
+        }
+
+        /** @var array<array{asset?: int|string|null}> $items */
+        $items = is_array($get('media')) ? $get('media') : [];
+        $ids = array_values(array_filter(array_map(static fn (array $item): int => (int) ($item['asset'] ?? 0), $items)));
+        $assets = self::brand()->mediaAssets()->whereIn('id', $ids)->get()->keyBy('id');
+
+        return PostPreview::make(
+            $account->network,
+            $account->name,
+            $account->username,
+            PostType::tryFrom(self::string($get('type'))) ?? PostType::Feed,
+            self::string($get('caption')),
+            array_values(array_filter(array_map(static fn (int $id): ?MediaAsset => $assets->get($id), $ids))),
+        );
     }
 
     private static function string(mixed $value): string
