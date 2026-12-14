@@ -65,6 +65,14 @@ final class Brand extends Model
         return $this->hasMany(MediaAsset::class);
     }
 
+    /**
+     * @return HasMany<HashtagGroup, $this>
+     */
+    public function hashtagGroups(): HasMany
+    {
+        return $this->hasMany(HashtagGroup::class);
+    }
+
     protected static function booted(): void
     {
         // La base borra en cascada sus filas; los archivos del bucket se borran aquí.

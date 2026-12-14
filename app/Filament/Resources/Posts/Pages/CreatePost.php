@@ -8,6 +8,7 @@ use App\Filament\Resources\Posts\Pages\Concerns\HandlesPostMedia;
 use App\Filament\Resources\Posts\PostResource;
 use App\Models\Post;
 use Filament\Resources\Pages\CreateRecord;
+use LogicException;
 use Override;
 
 final class CreatePost extends CreateRecord
@@ -32,7 +33,7 @@ final class CreatePost extends CreateRecord
     protected function afterCreate(): void
     {
         $post = $this->record;
-        assert($post instanceof Post);
+        throw_unless($post instanceof Post, LogicException::class);
 
         $this->syncMedia($post);
     }

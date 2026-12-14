@@ -11,6 +11,7 @@ use App\Filament\Resources\Posts\Pages\CreatePost;
 use App\Filament\Resources\Posts\Pages\EditPost;
 use App\Filament\Resources\Posts\Pages\ListPosts;
 use App\Models\Brand;
+use App\Models\HashtagGroup;
 use App\Models\MediaAsset;
 use App\Models\Post;
 use App\Models\SocialAccount;
@@ -22,6 +23,8 @@ use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -31,6 +34,7 @@ use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
+use LogicException;
 use Override;
 
 /** Publicaciones de la marca actual. */
@@ -67,6 +71,23 @@ final class PostResource extends Resource
                 ->default(PostType::Feed->value)
                 ->required()
                 ->live(),
+            Select::make('hashtag_group')
+                ->label('Agregar un grupo de hashtags al texto')
+                ->options(static fn (): array => self::brand()->hashtagGroups()->orderBy('name')->pluck('name', 'id')->all())
+                ->placeholder('Elige un grupo')
+                ->live()
+                ->dehydrated(false)
+                ->afterStateUpdated(static function (Set $set, Get $get, mixed $state): void {
+                    $group = is_numeric($state) ? self::brand()->hashtagGroups()->find((int) $state) : null;
+
+                    if ($group instanceof HashtagGroup) {
+                        $caption = mb_rtrim(is_string($get('caption')) ? $get('caption') : '');
+                        $set('caption', ($caption === '' ? '' : $caption."\n\n").$group->asText());
+                    }
+
+                    $set('hashtag_group', null);
+                })
+                ->columnSpanFull(),
             Textarea::make('caption')
                 ->label('Texto')
                 ->rows(6)
@@ -153,7 +174,7 @@ final class PostResource extends Resource
     private static function brand(): Brand
     {
         $brand = Filament::getTenant();
-        assert($brand instanceof Brand);
+        throw_unless($brand instanceof Brand, LogicException::class);
 
         return $brand;
     }

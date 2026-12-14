@@ -16,6 +16,7 @@ use Filament\Actions\DeleteAction;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Support\Facades\Gate;
+use LogicException;
 use Override;
 
 final class EditPost extends EditRecord
@@ -33,7 +34,7 @@ final class EditPost extends EditRecord
     protected function mutateFormDataBeforeFill(array $data): array
     {
         $post = $this->record;
-        assert($post instanceof Post);
+        throw_unless($post instanceof Post, LogicException::class);
 
         $data['media'] = $post->media->map(static fn ($asset): array => ['asset' => $asset->id])->all();
 
@@ -55,7 +56,7 @@ final class EditPost extends EditRecord
     protected function afterSave(): void
     {
         $post = $this->record;
-        assert($post instanceof Post);
+        throw_unless($post instanceof Post, LogicException::class);
 
         $this->syncMedia($post);
     }
@@ -104,7 +105,7 @@ final class EditPost extends EditRecord
     private function post(): Post
     {
         $post = $this->record;
-        assert($post instanceof Post);
+        throw_unless($post instanceof Post, LogicException::class);
 
         return $post;
     }
