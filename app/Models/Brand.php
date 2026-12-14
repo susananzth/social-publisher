@@ -73,6 +73,14 @@ final class Brand extends Model
         return $this->hasMany(HashtagGroup::class);
     }
 
+    /**
+     * @return HasMany<Campaign, $this>
+     */
+    public function campaigns(): HasMany
+    {
+        return $this->hasMany(Campaign::class);
+    }
+
     protected static function booted(): void
     {
         // La base borra en cascada sus filas; los archivos del bucket se borran aquí.

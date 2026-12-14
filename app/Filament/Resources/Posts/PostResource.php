@@ -73,6 +73,11 @@ final class PostResource extends Resource
                 ->helperText('Puedes dejarla vacía mientras es un borrador.')
                 ->live()
                 ->searchable(),
+            Select::make('campaign_id')
+                ->label('Campaña')
+                ->options(static fn (): array => self::brand()->campaigns()->orderBy('name')->pluck('name', 'id')->all())
+                ->placeholder('Sin campaña')
+                ->searchable(),
             Select::make('type')
                 ->label('Tipo')
                 ->options(static fn (Get $get): array => self::typeOptions($get))
@@ -127,6 +132,7 @@ final class PostResource extends Resource
                         ->required()
                         ->distinct(),
                 ])
+                ->defaultItems(0)
                 ->reorderable()
                 ->addActionLabel('Agregar archivo')
                 ->maxItems(10)
@@ -139,10 +145,11 @@ final class PostResource extends Resource
     {
         return $table
             ->defaultSort('created_at', 'desc')
-            ->modifyQueryUsing(static fn (Builder $query): Builder => $query->with('socialAccount'))
+            ->modifyQueryUsing(static fn (Builder $query): Builder => $query->with(['socialAccount', 'campaign']))
             ->columns([
                 TextColumn::make('caption')->label('Texto')->limit(60)->searchable()->placeholder('Sin texto'),
                 TextColumn::make('socialAccount.name')->label('Cuenta')->placeholder('Sin cuenta'),
+                TextColumn::make('campaign.name')->label('Campaña')->placeholder('—'),
                 TextColumn::make('type')
                     ->label('Tipo')
                     ->formatStateUsing(static fn (PostType $state): string => $state->label()),
@@ -157,6 +164,9 @@ final class PostResource extends Resource
                     ->placeholder('—'),
             ])
             ->filters([
+                SelectFilter::make('campaign_id')
+                    ->label('Campaña')
+                    ->options(static fn (): array => self::brand()->campaigns()->orderBy('name')->pluck('name', 'id')->all()),
                 SelectFilter::make('status')
                     ->label('Estado')
                     ->options(collect(PostStatus::cases())->mapWithKeys(static fn (PostStatus $status): array => [$status->value => $status->label()])),
