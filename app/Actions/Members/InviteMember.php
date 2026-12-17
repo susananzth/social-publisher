@@ -41,7 +41,7 @@ final class InviteMember
             return [Membership::query()->create(['brand_id' => $brand->id, 'user_id' => $user->id, 'role' => $role]), $user];
         });
 
-        $url = $urlFor($user, $isNew ? Password::broker()->createToken($user) : null);
+        $url = $urlFor($user, $isNew ? Password::createToken($user) : null);
 
         $user->notify(new MemberInvited($brand, $role->label(), $url, $isNew));
 
