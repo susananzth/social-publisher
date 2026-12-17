@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\BrandRole;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Override;
 
@@ -31,5 +32,28 @@ final class Membership extends Pivot
         return [
             'role' => BrandRole::class,
         ];
+    }
+
+    /**
+     * @return BelongsTo<Brand, $this>
+     */
+    public function brand(): BelongsTo
+    {
+        return $this->belongsTo(Brand::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /** Es la única persona administradora de su marca. */
+    public function isLastAdmin(): bool
+    {
+        return $this->role === BrandRole::Admin
+            && self::query()->where('brand_id', $this->brand_id)->where('role', BrandRole::Admin)->count() === 1;
     }
 }

@@ -34,6 +34,8 @@ final class AdminPanelProvider extends PanelProvider
             // El panel ES la aplicación: vive en la raíz del dominio.
             ->path('')
             ->login()
+            // Quien recibe una invitación elige su clave con este enlace.
+            ->passwordReset()
             // Cada marca es un espacio de trabajo: /{marca}/...
             ->tenant(Brand::class, slugAttribute: 'slug')
             ->tenantRegistration(RegisterBrand::class)

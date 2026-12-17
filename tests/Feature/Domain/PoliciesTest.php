@@ -5,9 +5,11 @@ declare(strict_types=1);
 use App\Enums\BrandRole;
 use App\Enums\PostStatus;
 use App\Models\Brand;
+use App\Models\Membership;
 use App\Models\Post;
 use App\Models\SocialAccount;
 use App\Models\User;
+use App\Policies\MembershipPolicy;
 use Filament\Facades\Filament;
 
 function memberOf(Brand $brand, ?BrandRole $role): User
@@ -151,4 +153,25 @@ describe('publicaciones', function (): void {
         'tomar para publicar' => [PostStatus::Scheduled, PostStatus::Publishing, []],
         'marcar fallida' => [PostStatus::Publishing, PostStatus::Failed, []],
     ]);
+});
+
+it('la política del equipo exige ser miembro y solo el administrador cambia', function (): void {
+    [$editor, $brand] = editorMember();
+    $admin = User::factory()->create();
+    $outsider = User::factory()->create();
+    $brand->members()->attach($admin, ['role' => BrandRole::Admin]);
+    $mine = Membership::query()->where('user_id', $editor->id)->sole();
+    $policy = new MembershipPolicy;
+
+    expect($policy->viewAny($editor))->toBeTrue()
+        ->and($policy->viewAny($outsider))->toBeFalse()
+        ->and($policy->create($admin))->toBeTrue()
+        ->and($policy->create($editor))->toBeFalse()
+        ->and($policy->create($outsider))->toBeFalse()
+        ->and($policy->view($editor, $mine))->toBeTrue()
+        ->and($policy->view($outsider, $mine))->toBeFalse()
+        ->and($policy->update($admin, $mine))->toBeTrue()
+        ->and($policy->update($editor, $mine))->toBeFalse()
+        ->and($policy->delete($admin, $mine))->toBeTrue()
+        ->and($policy->delete($editor, $mine))->toBeFalse();
 });
