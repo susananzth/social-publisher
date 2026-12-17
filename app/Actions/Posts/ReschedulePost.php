@@ -10,18 +10,26 @@ use Carbon\CarbonImmutable;
 
 /**
  * Mueve una publicación a otro día conservando su hora (en la zona de la marca).
- * Si todavía no tenía fecha, queda a las 09:00. No autoriza: quien la llama revisa PostPolicy::reschedule().
+ * Si se da una hora (0–23), la cambia también y conserva los minutos.
+ * Si todavía no tenía fecha, queda a las 09:00, o en punto de la hora dada.
+ * No autoriza: quien la llama revisa PostPolicy::reschedule().
  */
 final readonly class ReschedulePost
 {
     public const string DEFAULT_TIME = '09:00';
 
-    public function handle(Post $post, CarbonImmutable $day): Post
+    public function handle(Post $post, CarbonImmutable $day, ?int $hour = null): Post
     {
         throw_unless($post->status->canReschedule(), CannotReschedulePost::status($post->status));
+        throw_if($hour !== null && ($hour < 0 || $hour > 23), CannotReschedulePost::invalidHour());
 
         $timezone = $post->brand->timezone;
-        $time = $post->scheduled_at?->setTimezone($timezone)->format('H:i:s') ?? self::DEFAULT_TIME.':00';
+        $current = $post->scheduled_at?->setTimezone($timezone);
+        $time = match (true) {
+            $hour !== null => sprintf('%02d:%s', $hour, $current?->format('i:s') ?? '00:00'),
+            $current instanceof CarbonImmutable => $current->format('H:i:s'),
+            default => self::DEFAULT_TIME.':00',
+        };
         $target = CarbonImmutable::parse($day->format('Y-m-d').' '.$time, $timezone);
 
         throw_if($target->isPast(), CannotReschedulePost::inThePast());

@@ -145,3 +145,65 @@ it('no mueve publicaciones de otra marca', function (): void {
 
     expect($foreign->refresh()->scheduled_at?->utc()->format('Y-m-d'))->toBe('2027-03-15');
 });
+
+it('con hora cambia día y hora y conserva los minutos', function (): void {
+    $brand = Brand::factory()->create(['timezone' => 'America/Lima']);
+    // 20:30 en Lima.
+    $post = Post::factory()->create(['brand_id' => $brand->id, 'status' => PostStatus::Scheduled, 'scheduled_at' => '2027-03-20 01:30:00']);
+
+    resolve(ReschedulePost::class)->handle($post->load('brand'), CarbonImmutable::parse('2027-03-25', 'America/Lima'), 11);
+
+    // 11:30 en Lima = 16:30 UTC.
+    expect($post->refresh()->scheduled_at?->utc()->format('Y-m-d H:i'))->toBe('2027-03-25 16:30');
+});
+
+it('sin fecha previa y con hora queda en punto', function (): void {
+    $brand = Brand::factory()->create(['timezone' => 'America/Lima']);
+    $post = Post::factory()->create(['brand_id' => $brand->id]);
+
+    resolve(ReschedulePost::class)->handle($post->load('brand'), CarbonImmutable::parse('2027-03-25', 'America/Lima'), 0);
+
+    expect($post->refresh()->scheduled_at?->utc()->format('Y-m-d H:i'))->toBe('2027-03-25 05:00');
+});
+
+it('rechaza horas que no existen', function (int $hour): void {
+    $brand = Brand::factory()->create();
+    $post = Post::factory()->create(['brand_id' => $brand->id]);
+
+    expect(fn () => resolve(ReschedulePost::class)->handle($post->load('brand'), CarbonImmutable::parse('2027-03-25'), $hour))
+        ->toThrow(CannotReschedulePost::class, 'Esa hora no existe: elige una entre las 00 y las 23.');
+})->with([-1, 24]);
+
+it('acepta la última hora del día', function (): void {
+    $brand = Brand::factory()->create(['timezone' => 'UTC']);
+    $post = Post::factory()->create(['brand_id' => $brand->id]);
+
+    resolve(ReschedulePost::class)->handle($post->load('brand'), CarbonImmutable::parse('2027-03-25', 'UTC'), 23);
+
+    expect($post->refresh()->scheduled_at?->utc()->format('Y-m-d H:i'))->toBe('2027-03-25 23:00');
+});
+
+it('la semana muestra la grilla por horas con cada publicación en su hora', function (): void {
+    [, $brand] = editorMember();
+    $brand->update(['timezone' => 'UTC']);
+    Post::factory()->create(['brand_id' => $brand->id, 'scheduled_at' => '2027-03-11 14:15:00', 'caption' => 'Martes por la tarde']);
+
+    livewire(Calendar::class)
+        ->call('setMode', 'week')
+        ->assertSee('23:00')
+        ->assertSee('Martes por la tarde')
+        ->assertViewHas('postsBySlot', fn ($slots): bool => $slots->keys()->all() === ['2027-03-11 14']);
+});
+
+it('soltar en una hora de la semana reprograma día y hora', function (): void {
+    [, $brand] = editorMember();
+    $brand->update(['timezone' => 'UTC']);
+    $post = Post::factory()->create(['brand_id' => $brand->id, 'status' => PostStatus::Approved, 'scheduled_at' => '2027-03-15 15:45:00']);
+
+    livewire(Calendar::class)
+        ->call('setMode', 'week')
+        ->call('movePost', $post->id, '2027-03-17', 8)
+        ->assertNotified();
+
+    expect($post->refresh()->scheduled_at?->utc()->format('Y-m-d H:i'))->toBe('2027-03-17 08:45');
+});
