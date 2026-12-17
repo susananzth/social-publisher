@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Override;
 
@@ -47,6 +48,7 @@ use Override;
  * @property-read User|null $author
  * @property-read Collection<int, MediaAsset> $media
  * @property-read Collection<int, PostAttempt> $publishAttempts
+ * @property-read Collection<int, PostStatusChange> $statusChanges
  */
 #[Fillable(['social_account_id', 'campaign_id', 'created_by', 'type', 'caption', 'scheduled_at'])]
 final class Post extends Model
@@ -115,6 +117,16 @@ final class Post extends Model
     }
 
     /**
+     * Cambios de estado, del más antiguo al más reciente.
+     *
+     * @return HasMany<PostStatusChange, $this>
+     */
+    public function statusChanges(): HasMany
+    {
+        return $this->hasMany(PostStatusChange::class)->orderBy('id');
+    }
+
+    /**
      * Programadas cuya hora ya llegó y que no están esperando un reintento.
      *
      * @param  Builder<self>  $query
@@ -134,6 +146,26 @@ final class Post extends Model
         self::creating(static function (self $post): void {
             $post->idempotency_key ??= (string) Str::uuid7();
         });
+
+        self::created(static fn (self $post) => $post->recordStatusChange(null));
+
+        self::updated(static function (self $post): void {
+            if ($post->wasChanged('status')) {
+                $from = $post->getOriginal('status');
+                $post->recordStatusChange($from instanceof PostStatus ? $from : null);
+            }
+        });
+    }
+
+    /** Anota el estado actual como un cambio; quien lo hizo es la sesión abierta, o el sistema si no hay. */
+    private function recordStatusChange(?PostStatus $from): void
+    {
+        $this->statusChanges()->save(new PostStatusChange([
+            'user_id' => Auth::id(),
+            'from_status' => $from,
+            'to_status' => $this->status,
+            'created_at' => now(),
+        ]));
     }
 
     /**
