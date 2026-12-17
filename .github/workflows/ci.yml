@@ -138,6 +138,11 @@ jobs:
       # fijado por digest, sobre un .tar, sin acceso al socket de Docker. Solo se miran fallas con
       # parche disponible: CRITICAL bloquea; HIGH se reporta (lo que sigue sin parche lo arregla la
       # imagen base cuando salga una nueva). Reconstruir la imagen cada semana recibe los parches de Debian.
+      # La fecha del día rehace la capa de parches de Debian (ver APT_UPGRADE_DATE en el Dockerfile).
+      - name: Fecha de parches
+        id: patches
+        run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
       - name: Construir para escanear
         uses: docker/build-push-action@v7
         with:
@@ -146,6 +151,7 @@ jobs:
           target: prod
           load: true
           tags: scan:ci
+          build-args: APT_UPGRADE_DATE=${{ steps.patches.outputs.date }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -167,5 +173,6 @@ jobs:
           push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: APT_UPGRADE_DATE=${{ steps.patches.outputs.date }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

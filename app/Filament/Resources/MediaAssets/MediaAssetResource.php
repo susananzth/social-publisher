@@ -62,7 +62,9 @@ final class MediaAssetResource extends Resource
                     ->label('Archivo')
                     ->searchable()
                     ->limit(40)
-                    ->description(static fn (MediaAsset $record): ?string => $record->error),
+                    ->description(static fn (MediaAsset $record): ?string => $record->isPruned()
+                        ? 'Original borrado tras publicar; queda la miniatura.'
+                        : $record->error),
                 TextColumn::make('kind')
                     ->label('Tipo')
                     ->formatStateUsing(static fn (MediaKind $state): string => $state->label())
@@ -104,7 +106,7 @@ final class MediaAssetResource extends Resource
                     ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
                     ->url(static fn (MediaAsset $record): string => Storage::disk(MediaAsset::DISK)->temporaryUrl($record->path, now()->addMinutes(30)))
                     ->openUrlInNewTab()
-                    ->visible(static fn (MediaAsset $record): bool => $record->status === MediaStatus::Ready),
+                    ->visible(static fn (MediaAsset $record): bool => $record->status === MediaStatus::Ready && ! $record->isPruned()),
                 DeleteAction::make(),
             ]);
     }

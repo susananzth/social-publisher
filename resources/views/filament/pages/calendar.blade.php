@@ -16,12 +16,17 @@
 @endphp
 
 <x-filament-panels::page>
+    {{-- La cabecera fija de la semana necesita un fondo opaco, claro u oscuro según el tema --}}
+    <style>
+        .sp-week-head { background: #f9fafb; }
+        .dark .sp-week-head { background: #18181b; }
+    </style>
     <div
         x-data="{
             dragging: null,
             over: null,
-            drop(day) {
-                if (this.dragging) { $wire.movePost(this.dragging, day) }
+            drop(day, hour = null) {
+                if (this.dragging) { $wire.movePost(this.dragging, day, hour) }
                 this.dragging = null
                 this.over = null
             },
@@ -60,6 +65,7 @@
 
         <div style="display: flex; gap: 1rem; align-items: flex-start;">
             <div style="flex: 1; min-width: 0;">
+                @if ($isMonth)
                 <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid rgba(128,128,128,.3); border-radius: .5rem; overflow: hidden;">
                     @foreach ($weekdays as $name)
                         <div style="padding: .375rem .5rem; font-size: .75rem; font-weight: 600; opacity: .7; background: rgba(128,128,128,.08);">{{ $name }}</div>
@@ -77,28 +83,60 @@
                             x-on:dragleave="over === '{{ $key }}' && (over = null)"
                             x-on:drop.prevent="drop('{{ $key }}')"
                             x-bind:style="over === '{{ $key }}' ? 'background: rgba(59,130,246,.15)' : ''"
-                            style="min-height: {{ $isMonth ? '7rem' : '18rem' }}; padding: .25rem; border-top: 1px solid rgba(128,128,128,.2); border-left: 1px solid rgba(128,128,128,.12); {{ $outside ? 'opacity: .45;' : '' }}"
+                            style="min-height: 7rem; padding: .25rem; border-top: 1px solid rgba(128,128,128,.2); border-left: 1px solid rgba(128,128,128,.12); {{ $outside ? 'opacity: .45;' : '' }}"
                         >
                             <div style="font-size: .75rem; padding: 0 .25rem .25rem; {{ $isToday ? 'font-weight: 700; color: #3b82f6;' : 'opacity: .75;' }}">{{ $day->day }}</div>
 
                             @foreach ($postsByDay[$key] ?? [] as $post)
-                                @php($c = $chip($post))
-                                <a
-                                    wire:key="post-{{ $post->id }}"
-                                    href="{{ $c['url'] }}"
-                                    @if ($c['movable']) draggable="true" x-on:dragstart="dragging = {{ $post->id }}" x-on:dragend="dragging = null; over = null" @endif
-                                    style="display: block; margin-bottom: .25rem; padding: .25rem .375rem; border-left: 3px solid {{ $c['color'] }}; border-radius: .25rem; background: rgba(128,128,128,.12); font-size: .75rem; line-height: 1.2; text-decoration: none; color: inherit; overflow: hidden; {{ $c['movable'] ? 'cursor: grab;' : '' }}"
-                                    title="{{ $post->caption }}"
-                                >
-                                    <strong>{{ $c['time'] }}</strong>
-                                    {{ $post->socialAccount?->network->label() }}
-                                    <span style="opacity: .7;">· {{ $post->status->label() }}</span>
-                                    <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .85;">{{ $post->caption ?: 'Sin texto' }}</div>
-                                </a>
+                                @include('filament.pages.partials.calendar-chip', ['post' => $post, 'c' => $chip($post)])
                             @endforeach
                         </div>
                     @endforeach
                 </div>
+                @else
+                {{-- Semana: una fila por hora; abre en las 07:00 y se desplaza al resto del día --}}
+                <div
+                    x-init="$nextTick(() => { const row = $refs.hour7; if (row) { $el.scrollTop = row.offsetTop - 32 } })"
+                    style="max-height: 38rem; overflow-y: auto; border: 1px solid rgba(128,128,128,.3); border-radius: .5rem;"
+                >
+                    <div style="display: grid; grid-template-columns: 3.5rem repeat(7, minmax(0, 1fr));">
+                        <div class="sp-week-head" style="position: sticky; top: 0; z-index: 1;"></div>
+                        @foreach ($range->days() as $i => $day)
+                            @php
+                                $isToday = $day->format('Y-m-d') === $today;
+                            @endphp
+                            <div class="sp-week-head" style="position: sticky; top: 0; z-index: 1; padding: .375rem .5rem; font-size: .75rem; font-weight: 600; border-left: 1px solid rgba(128,128,128,.12); {{ $isToday ? 'color: #3b82f6;' : 'opacity: .8;' }}">
+                                {{ $weekdays[$i] }} {{ $day->day }}
+                            </div>
+                        @endforeach
+
+                        @foreach (range(0, 23) as $hour)
+                            <div
+                                @if ($hour === 7) x-ref="hour7" @endif
+                                style="padding: .25rem .375rem; font-size: .7rem; opacity: .6; text-align: right; border-top: 1px solid rgba(128,128,128,.2);"
+                            >{{ sprintf('%02d:00', $hour) }}</div>
+                            @foreach ($range->days() as $day)
+                                @php
+                                    $key = $day->format('Y-m-d');
+                                    $slot = $key.' '.sprintf('%02d', $hour);
+                                @endphp
+                                <div
+                                    wire:key="slot-{{ $slot }}"
+                                    x-on:dragover.prevent="over = '{{ $slot }}'"
+                                    x-on:dragleave="over === '{{ $slot }}' && (over = null)"
+                                    x-on:drop.prevent="drop('{{ $key }}', {{ $hour }})"
+                                    x-bind:style="over === '{{ $slot }}' ? 'background: rgba(59,130,246,.15)' : ''"
+                                    style="min-height: 2.5rem; padding: .125rem; border-top: 1px solid rgba(128,128,128,.2); border-left: 1px solid rgba(128,128,128,.12);"
+                                >
+                                    @foreach ($postsBySlot[$slot] ?? [] as $post)
+                                        @include('filament.pages.partials.calendar-chip', ['post' => $post, 'c' => $chip($post)])
+                                    @endforeach
+                                </div>
+                            @endforeach
+                        @endforeach
+                    </div>
+                </div>
+                @endif
             </div>
 
             {{-- Publicaciones sin fecha: se arrastran a un día --}}

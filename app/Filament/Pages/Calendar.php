@@ -81,8 +81,8 @@ final class Calendar extends Page
         $this->mount();
     }
 
-    /** Se llama al soltar una publicación sobre un día. */
-    public function movePost(int $postId, string $day): void
+    /** Se llama al soltar una publicación sobre un día (mes) o sobre una hora de un día (semana). */
+    public function movePost(int $postId, string $day, ?int $hour = null): void
     {
         $brand = $this->brand();
         $post = $brand->posts()->find($postId);
@@ -95,7 +95,7 @@ final class Calendar extends Page
         abort_unless(Gate::allows('reschedule', $post), 403);
 
         try {
-            resolve(ReschedulePost::class)->handle($post, CarbonImmutable::parse($day, $brand->timezone));
+            resolve(ReschedulePost::class)->handle($post, CarbonImmutable::parse($day, $brand->timezone), $hour);
         } catch (CannotReschedulePost $e) {
             Notification::make()->title($e->getMessage())->danger()->send();
 
@@ -134,6 +134,8 @@ final class Calendar extends Page
             'timezone' => $brand->timezone,
             'today' => CarbonImmutable::now($brand->timezone)->format('Y-m-d'),
             'postsByDay' => $posts->groupBy(static fn (Post $post): string => $post->scheduled_at?->setTimezone($brand->timezone)->format('Y-m-d') ?? ''),
+            // Semana: cada publicación en la celda de su día y hora ("2027-03-15 09").
+            'postsBySlot' => $posts->groupBy(static fn (Post $post): string => $post->scheduled_at?->setTimezone($brand->timezone)->format('Y-m-d H') ?? ''),
             'unscheduled' => $unscheduled,
             'movable' => $posts->merge($unscheduled)->filter(static fn (Post $post): bool => Gate::allows('reschedule', $post))->pluck('id')->all(),
             'campaigns' => $brand->campaigns()->orderBy('name')->pluck('name', 'id'),

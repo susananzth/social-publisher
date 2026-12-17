@@ -42,11 +42,17 @@ RUN install-php-extensions \
         exif \
     && apt-get update \
     && apt-get install -y --no-install-recommends curl unzip ffmpeg \
-    && apt-get -y upgrade \
     && rm -rf /var/lib/apt/lists/*
 # 💡 Decisión: ffmpeg (Debian) para validar y convertir videos al formato de cada red (pbmedia/laravel-ffmpeg).
-# `apt-get upgrade` trae los parches de seguridad de Debian que la imagen base aún no incluye; se
-# reconstruye en cada CI, así que siempre sale al día.
+
+# Parches de seguridad de Debian que la imagen base aún no incluye. Va en su propia capa y depende
+# de APT_UPGRADE_DATE: el CI le pasa la fecha del día, así la caché de capas no deja la imagen con
+# paquetes viejos (la capa de extensiones, la lenta, sigue en caché).
+ARG APT_UPGRADE_DATE=manual
+RUN echo "Parches de Debian al ${APT_UPGRADE_DATE}" \
+    && apt-get update \
+    && apt-get -y upgrade \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY docker/php/php.ini "$PHP_INI_DIR/conf.d/10-app.ini"
 

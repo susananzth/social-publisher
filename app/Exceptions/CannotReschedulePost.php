@@ -19,4 +19,9 @@ final class CannotReschedulePost extends DomainException
     {
         return new self('Esa hora ya pasó: elige un día y hora que no hayan pasado.');
     }
+
+    public static function invalidHour(): self
+    {
+        return new self('Esa hora no existe: elige una entre las 00 y las 23.');
+    }
 }
