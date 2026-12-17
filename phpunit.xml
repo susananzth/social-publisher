@@ -42,6 +42,13 @@
         <server name="QUEUE_CONNECTION" value="sync"/>
         <env name="MEDIA_QUEUE_CONNECTION" value="sync" force="true"/>
         <server name="MEDIA_QUEUE_CONNECTION" value="sync"/>
+        <!-- Bucket de prueba si el entorno no trae uno (CI): firmar URLs no llama a la red. -->
+        <env name="MEDIA_BUCKET" value="testing"/>
+        <server name="MEDIA_BUCKET" value="testing"/>
+        <env name="MEDIA_ACCESS_KEY_ID" value="testing"/>
+        <server name="MEDIA_ACCESS_KEY_ID" value="testing"/>
+        <env name="MEDIA_SECRET_ACCESS_KEY" value="testing"/>
+        <server name="MEDIA_SECRET_ACCESS_KEY" value="testing"/>
         <env name="SESSION_DRIVER" value="array" force="true"/>
         <server name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false" force="true"/>
