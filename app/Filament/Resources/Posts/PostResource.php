@@ -12,6 +12,7 @@ use App\Filament\Resources\Posts\Pages\CreatePost;
 use App\Filament\Resources\Posts\Pages\EditPost;
 use App\Filament\Resources\Posts\Pages\ListPosts;
 use App\Filament\Resources\Posts\RelationManagers\AttemptsRelationManager;
+use App\Filament\Resources\Posts\RelationManagers\StatusChangesRelationManager;
 use App\Models\Brand;
 use App\Models\HashtagGroup;
 use App\Models\MediaAsset;
@@ -195,7 +196,7 @@ final class PostResource extends Resource
     #[Override]
     public static function getRelations(): array
     {
-        return [AttemptsRelationManager::class];
+        return [StatusChangesRelationManager::class, AttemptsRelationManager::class];
     }
 
     #[Override]
