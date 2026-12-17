@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Storage;
  * @property string $name
  * @property string $slug
  * @property string $timezone
+ * @property int|null $media_quota_mb
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
@@ -47,6 +48,20 @@ final class Brand extends Model
     public function memberships(): HasMany
     {
         return $this->hasMany(Membership::class);
+    }
+
+    /** Cuota de medios en bytes, o null si no hay límite. */
+    public function mediaQuotaBytes(): ?int
+    {
+        $mb = $this->media_quota_mb ?? config()->integer('media.quota_mb');
+
+        return $mb > 0 ? $mb * 1024 * 1024 : null;
+    }
+
+    /** Bytes que ocupan sus archivos en el bucket (sin contar los originales ya borrados). */
+    public function mediaUsedBytes(): int
+    {
+        return (int) $this->mediaAssets()->whereNull('original_pruned_at')->sum('size_bytes');
     }
 
     /**

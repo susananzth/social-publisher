@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\MediaAssets\Pages;
 
 use App\Actions\Media\AddMediaToLibrary;
+use App\Exceptions\MediaQuotaExceeded;
 use App\Filament\Resources\MediaAssets\MediaAssetResource;
 use App\Models\Brand;
 use App\Models\MediaAsset;
@@ -15,6 +16,7 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ManageRecords;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Number;
 use LogicException;
 use Override;
 
@@ -56,11 +58,17 @@ final class ManageMediaAssets extends ManageRecords
                     $names = $data['names'] ?? [];
                     $user = auth()->user();
 
-                    $assets = $add->handle(
-                        self::brand(),
-                        $user instanceof User ? $user : null,
-                        array_combine($paths, array_map(static fn (string $path): string => $names[$path] ?? basename($path), $paths)),
-                    );
+                    try {
+                        $assets = $add->handle(
+                            self::brand(),
+                            $user instanceof User ? $user : null,
+                            array_combine($paths, array_map(static fn (string $path): string => $names[$path] ?? basename($path), $paths)),
+                        );
+                    } catch (MediaQuotaExceeded $mediaQuotaExceeded) {
+                        Notification::make()->title($mediaQuotaExceeded->getMessage())->danger()->persistent()->send();
+
+                        return;
+                    }
 
                     Notification::make()
                         ->title(trans_choice('{1} Se agregó :count archivo; se está procesando.|[2,*] Se agregaron :count archivos; se están procesando.', count($assets), ['count' => count($assets)]))
@@ -68,6 +76,19 @@ final class ManageMediaAssets extends ManageRecords
                         ->send();
                 }),
         ];
+    }
+
+    /** Espacio usado de la cuota de la marca. */
+    #[Override]
+    public function getSubheading(): string
+    {
+        $brand = self::brand();
+        $used = Number::fileSize($brand->mediaUsedBytes(), precision: 1);
+        $quota = $brand->mediaQuotaBytes();
+
+        return $quota === null
+            ? sprintf('Espacio usado: %s.', $used)
+            : sprintf('Espacio usado: %s de %s.', $used, Number::fileSize($quota, precision: 1));
     }
 
     private static function brand(): Brand

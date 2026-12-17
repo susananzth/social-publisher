@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\MediaKind;
 use App\Enums\MediaStatus;
+use Carbon\CarbonImmutable;
 use Database\Factories\MediaAssetFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -33,6 +34,9 @@ use Override;
  * @property int|null $duration_ms
  * @property float|null $frame_rate
  * @property string|null $error
+ * @property CarbonImmutable|null $original_pruned_at
+ * @property CarbonImmutable|null $expiry_notified_at
+ * @property CarbonImmutable|null $created_at
  * @property-read Brand $brand
  * @property-read User|null $uploader
  * @property-read bool|null $posts_exists Solo si la consulta usó withExists('posts').
@@ -75,6 +79,12 @@ final class MediaAsset extends Model
         return $this->belongsToMany(Post::class, 'post_media');
     }
 
+    /** El original ya se borró por la retención: solo queda la miniatura. */
+    public function isPruned(): bool
+    {
+        return $this->original_pruned_at !== null;
+    }
+
     /** Proporción ancho/alto, o null si aún no se conoce. */
     public function aspectRatio(): ?float
     {
@@ -113,6 +123,8 @@ final class MediaAsset extends Model
             'height' => 'integer',
             'duration_ms' => 'integer',
             'frame_rate' => 'float',
+            'original_pruned_at' => 'immutable_datetime',
+            'expiry_notified_at' => 'immutable_datetime',
         ];
     }
 }
